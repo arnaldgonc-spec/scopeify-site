@@ -1,0 +1,12 @@
+{
+  "name": "scopeify-site",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "create-products": "node scripts/create-products.js"
+  },
+  "dependencies": {
+    "stripe": "^23.1.0"
+  }
+}
