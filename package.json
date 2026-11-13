@@ -2,11 +2,31 @@
   "name": "scopeify-site",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20.9"
+  },
   "scripts": {
-    "create-products": "node scripts/create-products.js"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@clerk/nextjs": "^7.9.26",
+    "convex": "^1.50.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "stripe": "^23.1.0"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "convex-test": "^0.0.71",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.0"
   }
 }

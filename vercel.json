@@ -1,12 +1,4 @@
 {
-  "outputDirectory": "public",
-  "cleanUrls": true,
-  "redirects": [
-    {
-      "source": "/:path*",
-      "has": [{ "type": "host", "value": "tryscopeify.com" }],
-      "destination": "https://www.tryscopeify.com/:path*",
-      "permanent": true
-    }
-  ]
+  "framework": "nextjs",
+  "buildCommand": "npx convex deploy --cmd 'npm run build'"
 }
