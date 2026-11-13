@@ -1,4 +1,12 @@
 {
   "outputDirectory": "public",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "tryscopeify.com" }],
+      "destination": "https://www.tryscopeify.com/:path*",
+      "permanent": true
+    }
+  ]
 }
