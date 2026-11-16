@@ -10,7 +10,8 @@ www.tryscopeify.com: the marketing page plus sign-up/sign-in (Clerk), subscripti
 | `/` | The marketing page (`public/index.html`), served as-is |
 | `/sign-up`, `/sign-in` | Clerk sign-up and sign-in |
 | `/checkout?plan=crew&period=yearly` | Pricing cards link here. Signed-out visitors sign up first, then go straight to Stripe |
-| `/dashboard` | Shows the customer's plan, or plan options if they haven't paid |
+| `/dashboard` | Shows the customer's plan, or plan options if they haven't paid. Sends new users to `/settings` first |
+| `/settings` | Company profile, logo and default report texts (`convex/companies.ts`; starter wording in `lib/starterDefaults.ts`) |
 
 1. A customer picks a plan → signs up with Clerk → `/checkout` calls the Convex action
    `billing:createCheckoutSession`, which creates a Stripe Checkout Session with

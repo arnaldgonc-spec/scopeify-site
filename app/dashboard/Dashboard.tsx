@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Authenticated, AuthLoading, Unauthenticated, useQuery } from "convex/react";
+import ReportsList from "./ReportsList";
 import { api } from "@/convex/_generated/api";
 import { PLANS, PLAN_IDS, formatPrice, isPlanId, type BillingPeriod } from "@/lib/plans";
 
@@ -124,6 +126,27 @@ function SubscriptionView({ justPaid }: { justPaid: boolean }) {
   );
 }
 
+// New users set up their company profile first (first-run onboarding at /settings).
+function ProfileGate({ children }: { children: ReactNode }) {
+  const company = useQuery(api.companies.mine);
+  const router = useRouter();
+  useEffect(() => {
+    if (company === null) router.replace("/settings?welcome=1");
+  }, [company, router]);
+
+  if (company === undefined) return <Loading message="Loading your account…" />;
+  if (company === null) return <Loading message="Setting up your company profile…" />;
+  return (
+    <>
+      <div className="dashboard-bar">
+        <span className="muted">{company.name}</span>
+        <Link href="/settings">Company profile & defaults</Link>
+      </div>
+      {children}
+    </>
+  );
+}
+
 export default function Dashboard({ justPaid }: { justPaid: boolean }) {
   return (
     <>
@@ -136,7 +159,10 @@ export default function Dashboard({ justPaid }: { justPaid: boolean }) {
         </p>
       </Unauthenticated>
       <Authenticated>
-        <SubscriptionView justPaid={justPaid} />
+        <ProfileGate>
+          <ReportsList />
+          <SubscriptionView justPaid={justPaid} />
+        </ProfileGate>
       </Authenticated>
     </>
   );

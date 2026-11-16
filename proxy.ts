@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 const isCheckout = createRouteMatcher(["/checkout(.*)"]);
-const isDashboard = createRouteMatcher(["/dashboard(.*)"]);
+const isProtected = createRouteMatcher(["/dashboard(.*)", "/settings(.*)", "/reports(.*)"]);
 
 const clerk = clerkMiddleware(
   async (auth, req) => {
@@ -12,7 +12,7 @@ const clerk = clerkMiddleware(
       const { userId, redirectToSignUp } = await auth();
       if (!userId) return redirectToSignUp({ returnBackUrl: req.url });
     }
-    if (isDashboard(req)) await auth.protect();
+    if (isProtected(req)) await auth.protect();
   },
   { signInUrl: "/sign-in", signUpUrl: "/sign-up" },
 );
