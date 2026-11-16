@@ -58,14 +58,15 @@ estimates prices. The contractor enters their own.
 ## 3. Non-negotiable product rules
 
 1. **The AI never invents facts.** Findings, measurements, quantities, prices, warranty terms and credentials
-   come only from what the user entered or confirmed. The AI may *organize and phrase* that material and
-   *suggest* photo captions or observations, which the user must accept or edit. Anything missing is shown to the
-   user as a gap, never filled with a guess.
-2. **The user reviews everything before it leaves.** Every AI-written text is editable before the PDF is generated.
+   come only from what the user entered. The AI may only *organize and phrase* that material. Anything missing
+   is shown to the user as a gap, never filled with a guess.
+2. **No AI photo analysis.** Photos are never sent to the AI. Captions, locations and severities are written by
+   the user; the AI only sees the text the user entered about them.
+3. **The user reviews everything before it leaves.** Every AI-written text is editable before the PDF is generated.
    The PDF and email carry no "AI-generated" filler and no placeholder text.
-3. **Prices are the contractor's own**, entered as line items or picked from their saved price list.
-4. **Works on a phone on a roof.** Mobile-first layouts, large tap targets, autosave, and resilient photo uploads.
-5. **Lean.** No new services beyond those listed here. Prefer Convex for data, files and background work.
+4. **Prices are the contractor's own**, entered as line items or picked from their saved price list.
+5. **Works on a phone on a roof.** Mobile-first layouts, large tap targets, autosave, and resilient photo uploads.
+6. **Lean.** No new services beyond those listed here. Prefer Convex for data, files and background work.
 
 ## 4. Users, access and limits
 
@@ -104,12 +105,9 @@ connection loses nothing. Steps, with a visible step bar, back/next, and free na
 3. **Photos**: upload many at once from camera or gallery. **Resize in the browser before upload** (longest edge
    1600 px, JPEG quality around 0.8, keep EXIF orientation), then upload to Convex storage with progress and
    per-photo retry. For each photo: caption, location/area label, severity (none, low, moderate, severe), and
-   "include in report". After upload, run AI photo analysis (section 6.1) in the background and show its
-   *suggested* caption and observation, which the user accepts with one tap or edits. Drag to reorder. One photo
-   can be chosen as the cover photo.
+   "include in report", all entered by the user. Drag to reorder. One photo can be chosen as the cover photo.
 4. **Findings**: a list of findings, each with title, area/location, severity, description (field notes), linked
-   photos, and recommended action. Offer "Draft from my photos" to turn accepted photo observations into
-   suggested findings, which the user reviews before they are added.
+   photos, and recommended action, all entered by the user.
 5. **Annotated roof plan**: upload a roof image (satellite screenshot, drawing or photo), then tap to drop
    numbered pins. Each pin links to a finding, and pins are stored as **percentage coordinates** (x, y in 0–100) so
    they render identically in the browser and the PDF. Optional step; the PDF section is omitted when empty.
@@ -122,7 +120,7 @@ connection loses nothing. Steps, with a visible step bar, back/next, and free na
    workmanship warranty years, and toggles for which company credentials (license, insurance, certifications) to
    show.
 8. **Review & generate**: shows a completeness checklist (missing required fields block generation, missing
-   optional ones are listed as warnings), the AI-written texts from section 6.2 in editable fields, and a live HTML
+   optional ones are listed as warnings), the AI-written texts from section 6.1 in editable fields, and a live HTML
    preview of the report. "Generate PDF" checks the plan allowance, then renders and stores the PDF.
 
 ### 5.4 The report (HTML template → PDF)
@@ -146,7 +144,7 @@ Footer on every interior page: company name, report number, page X of Y. Fonts: 
 for headings (embed them, don't rely on a network fetch during rendering). Photos must not break across pages.
 
 ### 5.5 Client follow-up email
-AI-drafted subject and body (section 6.2), editable, with **Copy** buttons and a **mailto:** link prefilled with
+AI-drafted subject and body (section 6.1), editable, with **Copy** buttons and a **mailto:** link prefilled with
 the client's email. Scopeify does not send email in this version.
 
 ### 5.6 Dashboard (`/dashboard`, extend the existing `Dashboard.tsx`)
@@ -157,30 +155,21 @@ Duplicate / Delete with confirmation). If the company profile is incomplete, sho
 ## 6. AI (Anthropic API, called from Convex actions)
 
 Use the official `@anthropic-ai/sdk` in `"use node"` Convex actions. Read `ANTHROPIC_API_KEY` from Convex
-environment variables. Make models configurable through env vars with these defaults:
-`ANTHROPIC_VISION_MODEL=claude-haiku-5-5` (photo analysis, cheap and fast) and
-`ANTHROPIC_WRITING_MODEL=claude-sonnet-5-5` (report text). Use **tool use with a JSON schema** (or the SDK's
-structured output support) so every response is validated JSON, and validate it again on our side before
-saving. Handle failures gracefully: the user can always type the text themselves, and AI errors never block
-saving or generating.
+environment variables. The AI is used for **text only**: no images are ever sent to it. Make the model
+configurable through an env var with this default: `ANTHROPIC_WRITING_MODEL=claude-sonnet-5-5`. Use **tool use
+with a JSON schema** (or the SDK's structured output support) so every response is validated JSON, and validate
+it again on our side before saving. Handle failures gracefully: the user can always type the text themselves,
+and AI errors never block saving or generating.
 
-### 6.1 Photo analysis (per photo, background)
-Input: the image (read from Convex storage and sent as base64), plus roof system and area label if known.
-Output: `{ isRoofPhoto, suggestedCaption, observation, suggestedSeverity, issueTags[] }`, with issue tags from a
-fixed list (ponding, membrane damage, seam failure, flashing, drain/scupper, penetration, blistering, punctures,
-coating wear, debris, rooftop equipment, other). Instruction: describe only what is visible; if unsure, say so in
-plain words; never estimate measurements or costs. Store the result on the photo with an `analysisStatus`
-(pending, done, failed, skipped).
-
-### 6.2 Report writing (on demand from Review, re-runnable)
-Input: the structured report data only (client, property, roof details, user-confirmed findings, scope, line
+### 6.1 Report writing (on demand from Review, re-runnable)
+Input: the structured report data only (client, property, roof details, user-entered findings, scope, line
 items, totals, warranty). Output: `{ executiveSummary, recommendationSummary, suggestedOverallCondition,
 emailSubject, emailBody, gaps[] }`. Instructions to the model: professional, plain US English for a property
 manager; use only the provided facts; quote numbers exactly as given; no superlatives or sales hype; never
 mention AI; list anything that would normally be expected but is missing in `gaps`. Show `gaps` to the user on
 the Review step.
 
-Add tests that mock the Anthropic client and assert the prompts contain only report data, that invalid JSON is
+Add tests that mock the Anthropic client and assert the prompts contain only report text (no image content blocks), that invalid JSON is
 rejected, and that failures leave the report editable.
 
 ## 7. PDF generation
@@ -216,7 +205,7 @@ Keep the existing `subscriptions` table unchanged. Add, with indexes for every q
   gaps[], generatedAt}, coverPhotoId, pdfStorageId, firstGeneratedAt, generatedAt, updatedAt.
   Index `by_user_and_firstGeneratedAt` for the monthly usage count.
 - `photos`: `clerkUserId`, `reportId` (index), storageId, caption, location, severity, includeInReport,
-  sortOrder, analysis {...}, analysisStatus.
+  sortOrder.
 
 Store money as **integer cents**. Compute totals in one shared helper used by the UI, the renderer and tests.
 Deleting a report deletes its photos and stored files.
@@ -231,7 +220,7 @@ states, and `prefers-reduced-motion` respected.
 
 ## 10. Environment variables to add
 
-Convex: `ANTHROPIC_API_KEY`, `ANTHROPIC_VISION_MODEL` (optional), `ANTHROPIC_WRITING_MODEL` (optional).
+Convex: `ANTHROPIC_API_KEY`, `ANTHROPIC_WRITING_MODEL` (optional).
 Vercel: nothing new unless the server-side Convex call needs it; document anything you add in
 `.env.example` and `README.md`. Never commit secrets.
 
@@ -248,7 +237,7 @@ Vercel: nothing new unless the server-side Convex call needs it; document anythi
    checklist. Tests: rendering with minimal and full data, escaping of user text, omitted empty sections.
 6. **PDF & limits**: PDF route, allowance check-and-consume mutation, stored PDFs, download, usage meter.
    Tests: allowance (first generation counts, regeneration doesn't, monthly reset, no live subscription → blocked).
-7. **AI**: photo analysis and report writing with structured output, accept/edit UI, gaps list. Tests with a
+7. **AI**: report writing with structured output, edit UI, gaps list. Tests with a
    mocked Anthropic client.
 8. **Email & polish**: email step with copy/mailto, dashboard list actions, empty states, error states, mobile
    pass. Update `README.md` setup steps.
@@ -256,7 +245,7 @@ Vercel: nothing new unless the server-side Convex call needs it; document anythi
 ## 12. Out of scope for now
 
 Team seats or multiple estimators per company, custom report layouts per customer (offered as a custom plan
-by hand), sending email from Scopeify, AI price estimation or material price research, CRM or job tracking,
+by hand), sending email from Scopeify, AI photo analysis of any kind, AI price estimation or material price research, CRM or job tracking,
 native mobile apps, offline mode beyond autosave, e-signatures, and the public "sample report" request flow on
 the landing page.
 
