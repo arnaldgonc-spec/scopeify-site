@@ -1,18 +1,28 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery, query, type QueryCtx } from "./_generated/server";
 import type { Doc } from "./_generated/dataModel";
+import type { UserIdentity } from "convex/server";
+
+// Test/owner accounts that skip the paywall and the monthly limit. Set in Convex, never in code:
+//   npx convex env set UNLIMITED_USERS "user_abc,owner@example.com"
+// Entries are Clerk user IDs, or emails (matched only when Clerk says the email is verified).
+export function isUnlimited(identity: UserIdentity): boolean {
+  const list = (process.env.UNLIMITED_USERS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const email = identity.emailVerified ? identity.email?.toLowerCase() : undefined;
+  return list.includes(identity.subject.toLowerCase()) || (!!email && list.includes(email));
+}
 
 // Statuses where the customer still has (or is about to regain) access, so a second checkout
 // would double-bill them.
-const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "incomplete"]);
+export const LIVE_STATUSES = new Set(["active", "trialing", "past_due", "incomplete"]);
 
-function pickCurrent(rows: Doc<"subscriptions">[]): Doc<"subscriptions"> | null {
+export function pickCurrent(rows: Doc<"subscriptions">[]): Doc<"subscriptions"> | null {
   const live = rows.filter((row) => LIVE_STATUSES.has(row.status));
   const pool = live.length > 0 ? live : rows;
   return pool.sort((a, b) => b._creationTime - a._creationTime)[0] ?? null;
 }
 
-async function subscriptionsForUser(ctx: QueryCtx, clerkUserId: string) {
+export async function subscriptionsForUser(ctx: QueryCtx, clerkUserId: string) {
   return ctx.db
     .query("subscriptions")
     .withIndex("by_user", (q) => q.eq("clerkUserId", clerkUserId))
@@ -25,6 +35,9 @@ export const mine = query({
   handler: async (ctx) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return null;
+    if (isUnlimited(identity)) {
+      return { plan: null, billingPeriod: null, status: "unlimited", currentPeriodEnd: null, isActive: true };
+    }
     const current = pickCurrent(await subscriptionsForUser(ctx, identity.subject));
     if (!current) return null;
     return {

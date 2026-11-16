@@ -112,3 +112,53 @@ export function ListEditor<T>({ label, items, onChange, newItem, renderItem, add
     </fieldset>
   );
 }
+
+interface SelectProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: readonly (string | { value: string; label: string })[];
+}
+
+export function Select({ label, value, onChange, options }: SelectProps) {
+  const id = useId();
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map((o) => {
+          const opt = typeof o === "string" ? { value: o, label: o } : o;
+          return (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          );
+        })}
+      </select>
+    </div>
+  );
+}
+
+export function Checkbox({ label, checked, onChange }: { label: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <label className="checkbox">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {label}
+    </label>
+  );
+}
+
+// Dollars in the input, integer cents in the data. Empty means "no amount".
+export function MoneyField({ label, cents, onChange }: { label: string; cents: number | undefined; onChange: (cents: number | undefined) => void }) {
+  return (
+    <Field
+      label={label}
+      type="number"
+      step="0.01"
+      value={cents === undefined ? "" : String(cents / 100)}
+      onChange={(v) => {
+        const n = Number(v);
+        onChange(v.trim() === "" || !Number.isFinite(n) || n < 0 ? undefined : Math.round(n * 100));
+      }}
+    />
+  );
+}

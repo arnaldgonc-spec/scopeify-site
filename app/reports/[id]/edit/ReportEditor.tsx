@@ -5,14 +5,26 @@ import Link from "next/link";
 import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Doc } from "@/convex/_generated/dataModel";
+import type { CompanyDefaults } from "@/convex/schema";
+import { prefillSections } from "@/lib/report/prefill";
+import { AssessmentStep, DefectsStep } from "./FindingsSteps";
+import { MapStep, PhotosStep } from "./MediaSteps";
+import { ClosingStep, OptionsStep } from "./CommercialSteps";
 import { useAutosave, type SaveState } from "./useAutosave";
 import { ClientStep, InstructionStep, RoofStep, type Draft, type StepProps } from "./steps";
+import { ReviewStep } from "./ReviewStep";
 
-// ponytail: steps 4–10 join this list as their milestones land.
 const STEPS: { title: string; Component: (props: StepProps) => ReactNode }[] = [
   { title: "Client & property", Component: ClientStep },
   { title: "Instruction & scope", Component: InstructionStep },
   { title: "Roof & rating", Component: RoofStep },
+  { title: "Assessment", Component: AssessmentStep },
+  { title: "Defects", Component: DefectsStep },
+  { title: "Photos", Component: PhotosStep },
+  { title: "Roof map", Component: MapStep },
+  { title: "Options & investment", Component: OptionsStep },
+  { title: "Warranty, conclusion & terms", Component: ClosingStep },
+  { title: "Review & generate", Component: ReviewStep },
 ];
 
 const SAVE_LABELS: Record<SaveState, string> = {
@@ -27,11 +39,29 @@ const SAVE_ERRORS: Record<string, string> = {
   invalid_weight: "Weights must be whole percentages between 0 and 100.",
   invalid_valid_days: "“Valid for” must be between 1 and 365 days.",
   invalid_area: "Roof area can't be negative.",
+  invalid_amount: "Amounts must be zero or more.",
+  invalid_percent: "Payment percentages must be whole numbers between 0 and 100.",
+  invalid_marker: "A map marker is outside the image.",
+  too_many_rows: "That list is too long (200 rows maximum).",
   report_not_found: "This report no longer exists.",
 };
 
-function toDraft(r: Doc<"reports">): Draft {
+// Drafts created before a section existed get it prefilled from the company defaults.
+function toDraft(r: Doc<"reports">, defaults: CompanyDefaults): Draft {
+  const base = prefillSections(defaults);
   return {
+    assessment: r.assessment ?? base.assessment,
+    defects: r.defects ?? base.defects,
+    customReferences: r.customReferences ?? base.customReferences,
+    roofMap: r.roofMap ?? base.roofMap,
+    options: r.options ?? base.options,
+    lineItems: r.lineItems ?? base.lineItems,
+    upgrades: r.upgrades ?? base.upgrades,
+    paymentTerms: r.paymentTerms ?? base.paymentTerms,
+    warranty: r.warranty ?? base.warranty,
+    conclusion: r.conclusion ?? base.conclusion,
+    terms: r.terms ?? base.terms,
+    narrative: r.narrative ?? base.narrative,
     dateIssued: r.dateIssued ?? "",
     validDays: r.validDays ?? 30,
     client: r.client ?? { company: "", contactName: "", role: "", phone: "", email: "" },
@@ -45,7 +75,8 @@ function toDraft(r: Doc<"reports">): Draft {
 
 export default function ReportEditor({ id }: { id: string }) {
   const report = useQuery(api.reports.get, { id });
-  if (report === undefined) {
+  const company = useQuery(api.companies.mine);
+  if (report === undefined || company === undefined) {
     return (
       <section className="card status-card">
         <div className="spinner" aria-hidden="true" />
@@ -65,12 +96,20 @@ export default function ReportEditor({ id }: { id: string }) {
     );
   }
   // Local state is the source of truth while editing; the server copy only seeds it once.
-  return <Wizard report={report} />;
+  if (!company) {
+    return (
+      <section className="card status-card">
+        <h1>Finish your company profile first.</h1>
+        <Link className="btn btn-blue" href="/settings?welcome=1">Go to settings</Link>
+      </section>
+    );
+  }
+  return <Wizard report={report} defaults={company.defaults} />;
 }
 
-function Wizard({ report }: { report: Doc<"reports"> }) {
+function Wizard({ report, defaults }: { report: Doc<"reports">; defaults: CompanyDefaults }) {
   const update = useMutation(api.reports.update);
-  const [draft, setDraft] = useState<Draft>(() => toDraft(report));
+  const [draft, setDraft] = useState<Draft>(() => toDraft(report, defaults));
   const [step, setStep] = useState(0);
   const save = useCallback((patch: Partial<Draft>) => update({ id: report._id, patch }), [update, report._id]);
   const { queue, state, errorCode } = useAutosave<Partial<Draft>>(save);
@@ -115,7 +154,7 @@ function Wizard({ report }: { report: Doc<"reports"> }) {
         <h2>
           {step + 1}. {STEPS[step].title}
         </h2>
-        <Component draft={draft} change={change} />
+        <Component draft={draft} change={change} reportId={report._id} saveState={state} />
       </section>
 
       <div className="save-bar">

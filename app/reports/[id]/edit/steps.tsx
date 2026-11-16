@@ -3,9 +3,11 @@
 import type { Infer } from "convex/values";
 import type { reportClient, reportInspector, reportInstruction, reportProperty, reportRoof, ratingFactor } from "@/convex/schema";
 import { Field, ListEditor, TextArea } from "@/components/form";
+import type { SaveState } from "./useAutosave";
 import { computeRating, factorWeighted, formatRating, weightsTotal } from "@/lib/report/derive";
+import type { ReportSections } from "@/lib/report/prefill";
 
-export interface Draft {
+export interface Draft extends ReportSections {
   dateIssued: string;
   validDays: number;
   client: Infer<typeof reportClient>;
@@ -19,16 +21,31 @@ export interface Draft {
 export interface StepProps {
   draft: Draft;
   change: <K extends keyof Draft>(key: K, value: Draft[K]) => void;
+  reportId: string;
+  saveState: SaveState;
+}
+
+// Edits one narrative text (lead paragraphs, summaries, callouts).
+export function NarrativeField({ draft, change, field, label, rows = 4, hint }: StepProps & { field: keyof Draft["narrative"]; label: string; rows?: number; hint?: string }) {
+  return (
+    <TextArea
+      label={label}
+      rows={rows}
+      hint={hint}
+      value={draft.narrative[field]}
+      onChange={(v) => change("narrative", { ...draft.narrative, [field]: v })}
+    />
+  );
 }
 
 // "" → undefined, otherwise a finite number (or undefined if it isn't one).
-function toNumber(value: string): number | undefined {
+export function toNumber(value: string): number | undefined {
   if (value.trim() === "") return undefined;
   const n = Number(value);
   return Number.isFinite(n) ? n : undefined;
 }
 
-function StringList({ label, items, onChange, addLabel }: { label: string; items: string[]; onChange: (items: string[]) => void; addLabel: string }) {
+export function StringList({ label, items, onChange, addLabel }: { label: string; items: string[]; onChange: (items: string[]) => void; addLabel: string }) {
   return (
     <ListEditor
       label={label}
@@ -75,13 +92,15 @@ export function ClientStep({ draft, change }: StepProps) {
   );
 }
 
-export function InstructionStep({ draft, change }: StepProps) {
+export function InstructionStep(props: StepProps) {
+  const { draft, change } = props;
   const ins = draft.instruction;
   const set = (patch: Partial<Draft["instruction"]>) => change("instruction", { ...ins, ...patch });
   const insp = draft.inspector;
   const setInsp = (patch: Partial<Draft["inspector"]>) => change("inspector", { ...insp, ...patch });
   return (
     <>
+      <NarrativeField {...props} field="instructionLead" label="Opening paragraph" rows={3} hint="Shown in bold at the top of Section 01, e.g. who commissioned the inspection and why." />
       <h3>Instructed by</h3>
       <div className="form-grid">
         <Field label="Name" value={ins.instructedBy.name} onChange={(v) => set({ instructedBy: { ...ins.instructedBy, name: v } })} />
@@ -146,7 +165,8 @@ export function InstructionStep({ draft, change }: StepProps) {
   );
 }
 
-export function RoofStep({ draft, change }: StepProps) {
+export function RoofStep(props: StepProps) {
+  const { draft, change } = props;
   const { roof, rating } = draft;
   const factors = rating.factors;
   const setFactor = (i: number, patch: Partial<Draft["rating"]["factors"][number]>) =>
@@ -197,6 +217,10 @@ export function RoofStep({ draft, change }: StepProps) {
           <p className="muted">Score every factor to see the rating.</p>
         )}
       </div>
+
+      <h3>Executive summary</h3>
+      <NarrativeField {...props} field="executiveLead" label="Lead paragraph" rows={4} hint="The bold opening of the executive summary: overall condition and what you recommend." />
+      <NarrativeField {...props} field="summaryOfFindings" label="Summary of findings" rows={8} hint="Separate paragraphs with a blank line." />
     </>
   );
 }

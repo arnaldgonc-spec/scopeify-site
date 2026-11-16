@@ -14,6 +14,7 @@ function formatDate(iso: string) {
 
 export default function ReportsList() {
   const reports = useQuery(api.reports.list);
+  const usage = useQuery(api.generation.usage);
   const duplicate = useMutation(api.reports.duplicate);
   const remove = useMutation(api.reports.remove);
   const router = useRouter();
@@ -41,6 +42,17 @@ export default function ReportsList() {
           + New report
         </Link>
       </div>
+      {usage?.allowance != null && (
+        <p className="usage">
+          <strong>
+            {usage.used} of {usage.allowance}
+          </strong>{" "}
+          reports used this month
+          <span className="usage-bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, (usage.used / usage.allowance) * 100)}%` }} />
+          </span>
+        </p>
+      )}
       {error && <p className="error">{error}</p>}
       {reports === undefined ? (
         <p className="muted">Loading reports…</p>
@@ -65,6 +77,11 @@ export default function ReportsList() {
                 <Link className="btn btn-ghost" href={`/reports/${r._id}/edit`}>
                   Edit
                 </Link>
+                {r.status === "generated" && (
+                  <a className="btn btn-ghost" href={`/api/reports/${r._id}/pdf?download=1`}>
+                    Download PDF
+                  </a>
+                )}
                 <button
                   type="button"
                   className="btn btn-ghost"

@@ -9,6 +9,9 @@ import {
   ratingBand,
   sumCents,
   weightsTotal,
+  scopeByPriority,
+  paymentTermsTotal,
+  citedReferences,
   PRIORITIES,
 } from "../lib/report/derive";
 import { DEFAULT_FACTORS } from "../lib/starterDefaults";
@@ -92,5 +95,36 @@ describe("money", () => {
     expect(formatCents(11_350_000)).toBe("$113,500");
     expect(formatCents(123_456)).toBe("$1,234.56");
     expect(formatCents(0)).toBe("$0");
+  });
+});
+
+describe("scope of works, payment terms and citations", () => {
+  const defects = [
+    { id: "a", priority: "P2" as const, sortOrder: 1, indicativeCostCents: 100_00, referenceIds: ["x"] },
+    { id: "b", priority: "P1" as const, sortOrder: 2, indicativeCostCents: 250_00, referenceIds: ["x", "y"] },
+    { id: "c", priority: "P2" as const, sortOrder: 3, indicativeCostCents: 999_00, includedInDefectId: "b", referenceIds: [] },
+  ];
+  const refs = defectRefs(defects);
+
+  test("groups by priority with subtotals; 'included in' lines carry no cost", () => {
+    const groups = scopeByPriority(defects, refs);
+    expect(groups.map((g) => [g.priority, g.rows.map((r) => refs.get(r.id)), g.subtotal])).toEqual([
+      ["P1", ["D-01"], 250_00],
+      ["P2", ["D-02", "D-03"], 100_00],
+    ]);
+  });
+
+  test("payment terms total", () => {
+    expect(paymentTermsTotal({ depositPct: 30, progressPct: 40, finalPct: 30 })).toBe(100);
+    expect(paymentTermsTotal({ depositPct: 50 })).toBe(50);
+  });
+
+  test("Appendix A lists only cited references, with the D refs that cite them", () => {
+    const library = [{ id: "x" }, { id: "y" }, { id: "z" }, { id: "w" }];
+    expect(citedReferences(library, defects, refs, ["z"])).toEqual([
+      { reference: { id: "x" }, appliedTo: "D-01, D-02" },
+      { reference: { id: "y" }, appliedTo: "D-01" },
+      { reference: { id: "z" }, appliedTo: "Preliminary assessment" },
+    ]);
   });
 });

@@ -4,6 +4,8 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { companyForUser, requireUser } from "./companies";
 import { reportEditable } from "./schema";
 import { DEFAULT_FACTORS } from "../lib/starterDefaults";
+import { prefillSections } from "../lib/report/prefill";
+import { deleteReportPhotos } from "./photos";
 
 const DEFAULT_VALID_DAYS = 30;
 const MAX_VALID_DAYS = 365;
@@ -11,15 +13,19 @@ const editableObject = v.object(reportEditable);
 type ReportPatch = Infer<typeof editableObject>;
 
 // Loads a report only if the caller owns it. Missing and not-yours look the same, so IDs can't be probed.
-async function ownedReport(ctx: QueryCtx | MutationCtx, id: Id<"reports">): Promise<Doc<"reports">> {
+export async function ownedReport(ctx: QueryCtx | MutationCtx, id: Id<"reports">): Promise<Doc<"reports">> {
   const clerkUserId = await requireUser(ctx);
   const report = await ctx.db.get(id);
   if (!report || report.clerkUserId !== clerkUserId) throw new ConvexError("report_not_found");
   return report;
 }
 
+const isCents = (n: number | undefined) => n === undefined || (Number.isInteger(n) && n >= 0);
+const isPct = (n: number | undefined) => n === undefined || (Number.isInteger(n) && n >= 0 && n <= 100);
+const MAX_ROWS = 200;
+
 function validatePatch(patch: ReportPatch) {
-  const { validDays, roof, rating } = patch;
+  const { validDays, roof, rating, defects, lineItems, upgrades, options, paymentTerms, roofMap } = patch;
   if (validDays !== undefined && (!Number.isInteger(validDays) || validDays < 1 || validDays > MAX_VALID_DAYS)) {
     throw new ConvexError("invalid_valid_days");
   }
@@ -30,6 +36,19 @@ function validatePatch(patch: ReportPatch) {
     }
     if (factor.score !== undefined && !(factor.score >= 0 && factor.score <= 10)) throw new ConvexError("invalid_score");
   }
+  const lists = [defects, lineItems, upgrades, options, patch.assessment, patch.customReferences, roofMap?.markers];
+  if (lists.some((list) => (list?.length ?? 0) > MAX_ROWS)) throw new ConvexError("too_many_rows");
+  const amounts = [
+    ...(defects ?? []).map((d) => d.indicativeCostCents),
+    ...(lineItems ?? []).map((l) => l.amountCents),
+    ...(upgrades ?? []).map((u) => u.amountCents),
+    ...(options ?? []).map((o) => o.indicativeCostCents),
+  ];
+  if (!amounts.every(isCents)) throw new ConvexError("invalid_amount");
+  if (paymentTerms && ![paymentTerms.depositPct, paymentTerms.progressPct, paymentTerms.finalPct].every(isPct)) {
+    throw new ConvexError("invalid_percent");
+  }
+  if (roofMap?.markers.some((m) => !(m.x >= 0 && m.x <= 100 && m.y >= 0 && m.y <= 100))) throw new ConvexError("invalid_marker");
 }
 
 // Takes the next SCO-YYYY-#### number from the company's counter.
@@ -122,6 +141,7 @@ export const create = mutation({
         insurance: company.insurance,
       },
       rating: { factors: DEFAULT_FACTORS },
+      ...prefillSections(d),
       updatedAt: Date.now(),
     });
   },
@@ -141,18 +161,19 @@ export const remove = mutation({
   args: { id: v.id("reports") },
   handler: async (ctx, { id }) => {
     const report = await ownedReport(ctx, id);
-    // ponytail: photos and the stored PDF are deleted here once those land (milestones 3 and 7).
+    await deleteReportPhotos(ctx, report._id);
+    if (report.pdfStorageId) await ctx.storage.delete(report.pdfStorageId);
     await ctx.db.delete(report._id);
   },
 });
 
-// Copies the report as a new draft with its own number; generation history is not copied.
+// Copies the report as a new draft with its own number; photos, the PDF and generation history are not copied.
 export const duplicate = mutation({
   args: { id: v.id("reports") },
   handler: async (ctx, { id }) => {
     const report = await ownedReport(ctx, id);
     const company = await requireCompany(ctx, report.clerkUserId);
-    const { _id, _creationTime, firstGeneratedAt, generatedAt, ...copy } = report;
+    const { _id, _creationTime, firstGeneratedAt, generatedAt, pdfStorageId, coverPhotoId, ...copy } = report;
     return ctx.db.insert("reports", {
       ...copy,
       reportNumber: await nextReportNumber(ctx, company),

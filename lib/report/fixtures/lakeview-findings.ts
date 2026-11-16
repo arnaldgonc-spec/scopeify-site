@@ -1,0 +1,296 @@
+import type { AssessmentRow, Defect } from "../../../convex/schema";
+import type { ReportData } from "../context";
+
+// Sections 03–10 of the reference report (docs/reference/inspection-report-reference-new-logo.pdf).
+
+type Q = [item: string, qty: string, unit: string];
+function defect(
+  n: number,
+  priority: Defect["priority"],
+  category: Defect["category"],
+  title: string,
+  text: { location: string; observation: string; cause: string; recommendation: string; reference: string },
+  referenceIds: string[],
+  quantities: Q[],
+  scope: { trade: string; works: string; qty: string; cost?: number; includedIn?: string },
+): Defect {
+  return {
+    id: `d${n}`,
+    title,
+    priority,
+    category,
+    location: text.location,
+    observation: text.observation,
+    cause: text.cause,
+    recommendation: text.recommendation,
+    referenceIds,
+    referenceNote: text.reference,
+    quantities: quantities.map(([item, qty, unit]) => ({ item, qty, unit })),
+    trade: scope.trade,
+    worksRequired: scope.works,
+    quantitySummary: scope.qty,
+    indicativeCostCents: scope.cost === undefined ? undefined : scope.cost * 100,
+    includedInDefectId: scope.includedIn,
+    sortOrder: n,
+  };
+}
+
+export const LAKEVIEW_DEFECTS: Defect[] = [
+  defect(1, "P1", "Water ingress", "Saturated insulation — north & northeast bays", {
+    location: "North and northeast bays, north of the expansion joint. Approx. 17,000 SF. Core cuts C1 and C2.",
+    observation: "Infrared survey flagged a continuous anomaly across the north half of the roof, confirmed by capacitance meter at 24 grid points. Core cuts C1 and C2 returned polyiso saturated through the full 2.2 in thickness, with free water present in the facer. The control core C3 in the south bay was dry. Insulation in the affected area has effectively no residual R-value and has begun to delaminate at the facer.",
+    cause: "Long-term water entry through the separated field seams (D-02) and the exposed parapet termination (D-04), migrating laterally within the insulation layer.",
+    recommendation: "Remove all wet insulation to dry deck and replace. Wet insulation cannot be dried in place and must not be left beneath a new membrane. Verify the wet/dry boundary by a second infrared survey immediately prior to tear-off, as the wet area will have advanced since the date of this report.",
+    reference: "ASTM C1153 (moisture location); NRCA Roofing Manual — Membrane Roof Systems, replacement criteria where wet area exceeds 10% of roof area.",
+  }, ["astm-c1153", "nrca-manual"], [["Wet polyiso removal", "17,000", "SF"], ["Replacement insulation", "17,000", "SF"], ["Disposal (wet, by weight)", "14.2", "TN"], ["Confirmatory IR survey", "1", "LS"]],
+  { trade: "Roofing", works: "Remove saturated polyiso to dry deck across north/northeast bays; replace to R-30; confirmatory IR survey immediately prior to tear-off", qty: "17,000 SF", cost: 41300 }),
+  defect(2, "P1", "Water ingress", "Open field seams — north half", {
+    location: "Four locations, all north of the expansion joint. Grid refs B3, C3, C4, D2.",
+    observation: "Four lapped field seams have separated. Measured openings: 2 in (B3), 3.5 in (C3), 6 in (C4), 2.5 in (D2). The C4 seam is directly upslope of reported leak L1. Adhesive residue at the separated edges is brittle and has lost cohesion. Probing with a blunt seam tool opened a further 14 in of the C4 seam under light pressure, indicating the failure extends beyond what is visible.",
+    cause: "Age-related failure of the seam adhesive, typical of non-reinforced EPDM at 20+ years. Not a workmanship defect and not attributable to a storm event.",
+    recommendation: "These seams are actively admitting water and should be temporarily covered within 30 days if replacement will not commence inside that window. Interim measure: clean and prime, then apply 6 in cured EPDM cover tape over each run plus 24 in beyond the probed extent. This is a holding measure only — it does not extend system life and the wet insulation beneath remains.",
+    reference: "NRCA Roofing Manual — Membrane Roof Systems, EPDM seam repair; membrane manufacturer repair bulletin for non-reinforced sheet.",
+  }, ["nrca-manual"], [["Seam runs affected", "4", "No."], ["Cover tape, 6 in", "190", "LF"], ["Primer", "2", "GAL"]],
+  { trade: "Roofing", works: "Clean, prime and cover-tape 4 open field seams plus 24 in beyond probed extent — interim measure only if replacement deferred past Sept 30", qty: "190 LF", cost: 3850 }),
+  defect(3, "P1", "Non-compliant", "No secondary (overflow) drainage provision", {
+    location: "Building-wide. Both primary drains RD-1 and RD-2; full perimeter.",
+    observation: "The roof is enclosed on all four sides by a continuous parapet with no through-wall scuppers and no overflow drains. Drainage is entirely dependent on two 4 in internal primary drains, neither of which has a strainer basket fitted (see D-12). There is no relief path if either drain blocks.",
+    cause: "Original design and construction omission, dating to 2004. Not age-related deterioration.",
+    recommendation: "Install secondary drainage sized to the design rainfall rate. Preferred solution is four through-wall overflow scuppers with sleeves and closure flanges, set with the invert 2 in above the finished roof surface, two on the north elevation and two on the south. This must be resolved on any replacement and should not be deferred to a later phase. Confirm final sizing and invert heights with the plumbing designer of record against local rainfall data before fabrication.",
+    reference: "IPC 2021 §1107 — secondary roof drainage required where the perimeter can impound water. IBC 2021 §1503.4. ASCE 7-22 Ch. 8 — rain load must consider primary drain blockage.",
+  }, ["ibc-1503-4", "ipc-1106", "ipc-1107", "asce-7-ch8"], [["Overflow scuppers 8×4 in", "4", "No."], ["Through-wall sleeves", "4", "No."], ["Masonry core & make good", "4", "No."], ["Plumbing design review", "1", "LS"]],
+  { trade: "Roofing / Plumbing", works: "Install 4 through-wall overflow scuppers with sleeves and closure flanges, invert 2 in above finished surface; plumbing design review of sizing", qty: "4 No.", cost: 7900 }),
+  defect(4, "P1", "Non-compliant", "Parapet termination failure & sub-minimum base flashing height", {
+    location: "North parapet, full 210 lf. Termination bar exposed at six discrete locations.",
+    observation: "The membrane has shrunk away from the parapet, pulling the upturn down and exposing the termination bar at six points, with gaps of 1 to 3 in between the sheet edge and the bar. Base flashing height measured at four points averages 5 in above the finished roof surface, against an 8 in minimum. Sealant at the bar has debonded along most of the run. The bar itself is secure but is now acting as the exposed edge of the assembly.",
+    cause: "Two compounding issues. The 5 in upturn is an original construction non-compliance. Membrane shrinkage over 21 years — normal behaviour for non-reinforced EPDM — has then consumed what limited height there was.",
+    recommendation: "Rebuild the north parapet detail in full: new upturn to a minimum 8 in above the finished surface, new continuously fastened termination bar at 6 in centres, sealant to the top edge, and new coping. The exposed bar is a wind uplift initiation point and should be temporarily sealed within 30 days if replacement will not start before the fall storm season.",
+    reference: "NRCA Roofing Manual — Membrane Roof Systems, base flashing height 8 in minimum. ASCE 7-22 Ch. 30 — components and cladding wind pressures at roof perimeter zones.",
+  }, ["nrca-manual", "asce-7-ch30"], [["Parapet flashing rebuild", "210", "LF"], ["Termination bar", "210", "LF"], ["Coping, formed metal", "210", "LF"], ["Interim seal (if deferred)", "6", "No."]],
+  { trade: "Roofing / Sheet metal", works: "Rebuild north parapet detail: new upturn to 8 in min., continuously fastened termination bar at 6 in centres, sealant, new coping", qty: "210 LF", cost: 9450 }),
+  defect(5, "P1", "Height safety", "Unprotected roof hatch and unguarded skylights", {
+    location: "Roof hatch, northwest quadrant, 11 ft from the north roof edge. Six skylights, southwest quadrant.",
+    observation: "The roof hatch has no guardrail or self-closing gate and opens 11 ft from the parapet edge, within the zone where fall protection is required. Six acrylic dome skylights have neither screens, covers, nor guardrails; two domes show UV crazing and would not be expected to arrest a fall. There are no anchor points anywhere on the roof and no documented rooftop work procedure.",
+    cause: "Original construction omission, unchanged since. Not roofing deterioration.",
+    recommendation: "This finding is raised independently of the roofing works because it is an active exposure to anyone accessing the roof today, including HVAC service contractors. Fit a self-closing safety railing system to the hatch and fixed screens or guardrails to all six skylights. This should be actioned regardless of which remediation option is selected, and ideally before the next scheduled RTU service visit.",
+    reference: "OSHA 29 CFR 1910.28(b)(3) — skylight fall hazards. 1910.28(b)(13) — work on low-slope roofs within 15 ft of the edge. 1910.29 — guardrail and cover specifications.",
+  }, ["osha-1910-28-b3", "osha-1910-28-b13", "osha-1910-29"], [["Hatch safety railing", "1", "No."], ["Skylight screens", "6", "No."], ["Warning line, perimeter", "828", "LF"]],
+  { trade: "Safety systems", works: "Self-closing safety railing to roof hatch; fixed screens to 6 skylights. Action independently of roofing works", qty: "1 + 6 No.", cost: 6200 }),
+  defect(6, "P2", "Water ingress", "Sealant-dependent penetration flashings — 11 of 14", {
+    location: "4 RTU curbs, 5 pipe boots, 2 vent stacks. Distributed across both halves of the roof.",
+    observation: "Eleven of the fourteen roof penetrations rely on surface-applied sealant as the primary means of waterproofing. In each case the sealant has debonded from the membrane, is cracked, or has slumped away from the vertical face. Several appear to be the 2019 repair works described in Section 01: the sealant is a different colour and is applied over pre-existing failed boots rather than replacing them. Three penetrations retain original pre-molded boots in serviceable condition.",
+    cause: "Systemic, not isolated. Previous maintenance substituted sealant for correctly formed flashing details. Sealant degrades under UV and thermal movement and is not an accepted substitute for the detail itself — it is a supplementary measure applied over a correct detail.",
+    recommendation: "Reflash all fourteen penetrations. New pre-molded boots at all pipes and vents, new pourable sealer pockets at the conduit stand, and new curb flashings at all four RTUs carried to 8 in minimum. Do not re-seal. Because this pattern is systemic, treat any penetration not on this list with the same suspicion at re-inspection.",
+    reference: "NRCA Roofing Manual — Membrane Roof Systems, penetration flashing; manufacturer detail sheets for pre-molded pipe seals.",
+  }, ["nrca-manual"], [["Pre-molded pipe boots", "7", "No."], ["RTU curb flashing", "4", "No."], ["Pourable sealer pockets", "2", "No."], ["Hatch curb reflash", "1", "No."]],
+  { trade: "Roofing", works: "Reflash all 14 penetrations: new pre-molded boots, pourable sealer pockets, RTU curb flashings to 8 in min. No re-sealing of existing details", qty: "14 No.", cost: 8100 }),
+  defect(7, "P2", "Water ingress", "Ponding at both drain sumps", {
+    location: "RD-1 (north half) and RD-2 (south half). Ponded area approx. 260 SF and 190 SF respectively.",
+    observation: "Standing water was present at both sumps 48 hours after 0.41 in of rainfall, at measured depths of 1.25 in and 0.9 in. Both drains flow freely when tested with a hose, so the water is not held by blockage — the insulation around each drain bowl has compressed under foot traffic and water weight, creating a local high ring so the sump is no longer the low point. Chalking and surface crazing are visible at the ponded margins. Measured field slope of 1/8 in per ft is below the 1/4 in per ft minimum and provides no margin for this.",
+    cause: "Insulation compression around the bowls, compounded by original sub-minimum slope.",
+    recommendation: "Install tapered insulation crickets at both sumps to restore positive fall, with new clamping rings and lead flashing. On replacement, incorporate a tapered package across the field to achieve 1/4 in per ft to both drains. Ponding load should be referred to a structural engineer if depths increase before works commence.",
+    reference: "IBC 2021 §1507.12.1 — minimum slope. NRCA Roofing Manual — positive drainage within 48 hours. ASCE 7-22 Ch. 8 — rain loads and ponding instability.",
+  }, ["ibc-1507-12-1", "nrca-manual", "asce-7-ch8"], [["Tapered sump packages", "2", "No."], ["Clamping rings", "2", "No."], ["Lead flashing", "2", "No."], ["Field tapered insulation", "42,800", "SF"]],
+  { trade: "Roofing", works: "Tapered crickets at both sumps, new clamping rings and lead flashing; field tapered package to achieve 1/4 in per ft to both drains", qty: "2 No. + 42,800 SF", cost: 14600 }),
+  defect(8, "P2", "Non-compliant", "Perimeter edge metal not ES-1 compliant", {
+    location: "Full perimeter, 828 lf. Coping joints open at four locations on the east elevation.",
+    observation: "The perimeter edge is shop-formed 24-ga drip edge, face-fastened at approximately 12 in centres with no continuous cleat. No manufacturer test documentation exists for the assembly and none could be inferred from the profile. Four coping joints on the east elevation have opened by 3 to 8 mm with failed sealant, allowing water behind the coping.",
+    cause: "Original construction. Face-fastened edge metal without a cleat relies entirely on the fasteners to resist uplift and is a common failure initiation point at the roof perimeter, where design wind pressures are highest.",
+    recommendation: "Replace the full perimeter with an edge metal system tested and labelled to ANSI/SPRI ES-1 for the building's design wind pressure, with continuous cleat. Retain the test documentation in the building's O&M file — it will be requested by the manufacturer at warranty registration and by an insurer after any wind event.",
+    reference: "IBC 2021 §1504.5 — roof edge securement tested to ANSI/SPRI ES-1. ASCE 7-22 Ch. 30 for design pressures.",
+  }, ["ibc-1504-5", "asce-7-ch30", "spri-es1"], [["ES-1 edge metal", "828", "LF"], ["Continuous cleat", "828", "LF"], ["Coping, east elev.", "204", "LF"]],
+  { trade: "Sheet metal", works: "Replace full perimeter with ANSI/SPRI ES-1 tested edge system with continuous cleat; new coping to east elevation; retain test data in O&M file", qty: "828 LF", cost: 11900 }),
+  defect(9, "P2", "Maintenance", "Ballast displacement — northwest corner", {
+    location: "Northwest corner, approx. 400 SF of exposed membrane. Ballast scoured to bare sheet.",
+    observation: "Ballast has migrated off the northwest corner leaving approximately 400 SF of membrane fully exposed. The exposed sheet shows advanced chalking and surface crazing consistent with several seasons of direct UV exposure. Measured ballast weight elsewhere on the roof is 11.6 lb/SF, marginally below a typical 12 lb/SF design value, with further thin areas along the west perimeter.",
+    cause: "Wind scour at the corner zone, which carries the highest uplift pressures on any low-slope roof. Once initiated, ballast loss is self-accelerating.",
+    recommendation: "No interim value in redistributing ballast on a membrane at this stage of life. The condition is recorded because it is evidence that the assembly no longer meets its original wind design assumption, and because the exposed 400 SF should be treated as the most likely location for the next membrane failure. Resolved in full by replacement with a mechanically attached system, which removes the ballast dependency entirely.",
+    reference: "ANSI/SPRI RP-4 — wind design standard for ballasted single-ply systems. ASCE 7-22 Ch. 30, corner zone pressures.",
+  }, ["spri-rp4", "asce-7-ch30"], [["Exposed membrane", "400", "SF"], ["Ballast removal (total)", "248", "TN"]],
+  { trade: "Roofing", works: "Remove and dispose of all ballast; no interim redistribution. Resolved by conversion to mechanically attached system", qty: "248 TN", includedIn: "d1" }),
+  defect(10, "P3", "Non-compliant", "Thermal resistance below code minimum", {
+    location: "Building-wide, 42,800 SF.",
+    observation: "The assembly has a single 2.2 in polyiso layer, giving an as-built R-value of approximately R-12.6 when dry. Across the 17,000 SF wet area the effective value is close to zero. Chicago is in Climate Zone 5A, where R-30 continuous insulation is required above deck for this occupancy at the point of roof replacement.",
+    cause: "The assembly complied with the energy code in force at construction. It does not comply with the code that will apply at replacement.",
+    recommendation: "No standalone action. This finding is recorded because it becomes mandatory the moment a replacement permit is pulled, and because it materially affects the comparison between repair and replacement. Two staggered layers of 2.6 in polyiso to R-30 are included in the Section 08 scope. Any quote that reinstates like-for-like insulation is not a permittable scope and should be treated with caution.",
+    reference: "IECC 2021 Table C402.1.3 — Climate Zone 5A, R-30ci above deck. Chicago Energy Conservation Code as adopted.",
+  }, ["iecc-c402-1-3"], [["Polyiso, 2 × 2.6 in", "42,800", "SF"], ["Target R-value", "R-30", "—"]],
+  { trade: "Roofing", works: "Two staggered layers 2.6 in polyiso to R-30ci. Mandatory at the point a replacement permit is pulled", qty: "42,800 SF", includedIn: "d1" }),
+  defect(11, "P3", "Maintenance", "Backed-out deck fasteners", {
+    location: "Isolated, observed at core cuts C1 and C2. Estimated 40 to 60 fasteners across the north half.",
+    observation: "Original insulation fasteners at both wet core locations have backed out by 6 to 10 mm, with plates no longer bearing. The deck was probed at both locations and at six further points along the north bay: the steel is sound with surface corrosion only at the flutes and no perforation or measurable section loss. No deck replacement is anticipated.",
+    cause: "Fastener withdrawal in saturated insulation, where the substrate has lost compressive stability. Confined to the wet area.",
+    recommendation: "Replace all backed-out fasteners with oversized plates and longer fasteners during installation. Full deck inspection after tear-off; any deterioration found beyond isolated fastener repair to be photographed and priced in writing before that work proceeds.",
+    reference: "SDI RD1 — steel roof deck. FM Global Data Sheet 1-29 — roof deck securement and above-deck components.",
+  }, ["sdi-rd1", "fm-1-29"], [["Fastener replacement", "60", "No."], ["Oversized plates", "60", "No."], ["Post tear-off deck insp.", "42,800", "SF"]],
+  { trade: "Roofing", works: "Replace backed-out fasteners with oversized plates and longer fasteners; full deck inspection after tear-off, any further deterioration priced in writing before proceeding", qty: "60 No.", cost: 2400 }),
+  defect(12, "P3", "Maintenance", "Missing strainer baskets & restricted north drain line", {
+    location: "RD-1 and RD-2.",
+    observation: "Neither drain has a dome strainer fitted. Loose ballast, leaf litter, and a length of conduit offcut were recovered from the RD-1 sump. Flow testing showed RD-2 discharging freely and RD-1 accepting water at a visibly reduced rate, indicating partial restriction in the leader.",
+    cause: "Absent strainers have allowed debris directly into the drain lines over an extended period. This compounds D-03: with no overflow provision, a restricted primary drain has no relief path.",
+    recommendation: "Snake and flow-test both drain lines, fit new cast dome strainers, and confirm discharge at the storm connection. Add drain clearing to a scheduled maintenance program at twice-yearly intervals, and after any significant storm.",
+    reference: "IPC 2021 §1105.1 — roof drain strainers. NRCA Roofing Manual — recommended maintenance intervals.",
+  }, ["ipc-1105-1", "ipc-1106"], [["Dome strainers", "2", "No."], ["Line snake & flow test", "2", "No."]],
+  { trade: "Plumbing", works: "Snake and flow-test both drain lines, fit cast dome strainers, confirm discharge at storm connection", qty: "2 No.", cost: 1450 }),
+  defect(13, "P4", "Maintenance", "Expansion joint sealant weathering", {
+    location: "Expansion joint, east/west line, 210 lf.",
+    observation: "The joint cover is continuous and watertight with no separation observed along its length. Sealant at the flange edges is weathered with light surface crazing but remains bonded. No water entry evidence at the joint on either the infrared survey or in the ceiling below.",
+    cause: "Normal UV weathering. No performance loss at this stage.",
+    recommendation: "No action required now. Replace the joint cover as part of the wider replacement works, since it will be disturbed by the tear-off in any case. If replacement is deferred, re-assess at the next inspection cycle.",
+    reference: "NRCA Roofing Manual — expansion joint covers, inspection intervals.",
+  }, [], [["Joint cover replacement", "210", "LF"]],
+  { trade: "Roofing", works: "No action now. Replace joint cover as part of wider works since it will be disturbed by tear-off", qty: "210 LF", cost: 2150 }),
+  defect(14, "P4", "Height safety", "No walkway protection on RTU service routes", {
+    location: "Service routes from the roof hatch to RTU-1 through RTU-4. Approx. 260 lf of worn path.",
+    observation: "A clearly worn path runs from the hatch to each rooftop unit, with ballast displaced to bare membrane along its length and scuffing visible on the sheet. No walkway pads are fitted anywhere on the roof. The route to RTU-4 crosses within 6 ft of the south parapet edge.",
+    cause: "Repeated HVAC service traffic on an unprotected ballasted membrane.",
+    recommendation: "Install walkway pads along all four service routes on the new system, and mark the routes. This is included as an optional upgrade in Section 08; adding it at signing avoids a remobilization charge later. Note that the RTU-4 route also falls within the 15 ft edge zone referenced in D-05.",
+    reference: "NRCA Roofing Manual — walkway protection at regularly trafficked areas. OSHA 29 CFR 1910.28(b)(13).",
+  }, ["nrca-manual", "osha-1910-28-b13"], [["Walkway pad", "260", "LF"]],
+  { trade: "Roofing", works: "Walkway pads along all four RTU service routes, routes marked. Optional upgrade in Section 08", qty: "260 LF", cost: 3150 }),
+];
+
+type A = [group: string, attribute: string, observed: string, requirement: string, refs: string[], status: string, note?: string];
+const ASSESSMENT: A[] = [
+  ["Assembly", "Roof system type", "Ballasted EPDM, non-reinforced, loose-laid", "Record only", [], "RECORD"],
+  ["Assembly", "Membrane thickness", "45-mil nominal; 36, 38, 41 mil measured at cores 1–3", "≥ 34 mil (75% of nominal) for continued service", ["nrca-manual"], "MARGINAL"],
+  ["Assembly", "Estimated age", "21 years (construction date 2004)", "Typical ballasted EPDM service life 20–25 yr", ["nrca-manual"], "RECORD"],
+  ["Assembly", "Deck", "22-ga Type B steel deck, 1.5 in rib, sound at all probe points", "No perforation or section loss", ["sdi-rd1"], "PASS"],
+  ["Assembly", "Insulation", "Single layer 2.2 in polyiso, R-12.6 as-built", "R-30 min. for Climate Zone 5A at replacement", ["iecc-c402-1-3"], "FAIL"],
+  ["Assembly", "Insulation moisture", "Saturated full depth at cores 1 & 2; dry at core 3", "Dry throughout", ["astm-c1153"], "FAIL"],
+  ["Assembly", "Wet area extent", "≈ 17,000 SF (39.7% of roof area), north half", "< 10% for spot replacement to be viable", ["nrca-manual"], "FAIL"],
+  ["Assembly", "Attachment method", "Ballasted, 11.6 lb/SF river rock measured; displaced at NW corner", "Continuous ballast coverage at design weight", ["spri-rp4"], "FAIL"],
+  ["Assembly", "Vapor retarder", "None present", "Not required for this occupancy in Zone 5A", [], "PASS"],
+  ["Drainage", "Roof slope (measured)", "1/8 in per ft average across field; 0 in at both sumps", "1/4 in per ft min. for new low-slope construction", ["ibc-1507-12-1"], "FAIL"],
+  ["Drainage", "Ponding", "Standing water at both sumps > 48 hr after 0.41 in rainfall", "Free of standing water within 48 hr", ["nrca-manual"], "FAIL"],
+  ["Drainage", "Primary drains", "2 × 4 in internal, both flowing; sumps compressed", "Sized to design rainfall; free-flowing", ["ipc-1106"], "MARGINAL"],
+  ["Drainage", "Secondary (overflow) drainage", "None present — no overflow drains, no scuppers", "Secondary drainage required where roof perimeter can impound water", ["ipc-1107", "ibc-1503-4"], "FAIL"],
+  ["Drainage", "Strainer baskets", "Missing at both drains; debris in sump", "Dome strainer at each drain", ["ipc-1105-1"], "FAIL"],
+  ["Drainage", "Drain line flow test", "Both lines pass water; north line slow, partial restriction", "Free discharge", [], "MARGINAL"],
+  ["Perimeter & details", "Base flashing height", "5 in measured at north parapet (mean of 4 points)", "8 in min. above finished roof surface", ["nrca-manual", "mfr"], "FAIL"],
+  ["Perimeter & details", "Parapet termination", "Bar exposed at 6 locations along 210 lf north wall; membrane shrunk", "Continuously fastened and sealed termination", ["mfr"], "FAIL"],
+  ["Perimeter & details", "Perimeter edge metal", "Shop-formed drip edge, face-fastened, no continuous cleat, no test data", "Edge system tested to ANSI/SPRI ES-1", ["ibc-1504-5"], "FAIL"],
+  ["Perimeter & details", "Coping", "Sheet metal coping, open joints at 4 locations", "Sealed or covered joints, secure", ["spri-es1"], "MARGINAL"],
+  ["Perimeter & details", "Penetrations", "14 total: 4 RTU curbs, 6 pipe boots, 2 vents, 1 hatch, 1 conduit stand", "Pre-molded boots or formed flashings; sealant supplementary only", ["nrca-manual"], "FAIL", "11 of 14"],
+  ["Perimeter & details", "Expansion joint", "1 no., north/south line, cover intact, sealant weathering", "Continuous, watertight", ["nrca-manual"], "PASS"],
+  ["Safety & ancillary", "Roof access", "Interior fixed ladder to roof hatch; hatch 11 ft from north edge, unguarded", "Fall protection where work occurs within 15 ft of edge", ["osha-1910-28-b13"], "FAIL"],
+  ["Safety & ancillary", "Skylights", "6 units, acrylic domes, no screens or guardrails; 2 domes crazed", "Skylight screen, cover, or guardrail", ["osha-1910-28-b3"], "FAIL"],
+  ["Safety & ancillary", "Walkway protection", "None; ballast displaced along worn service path to RTUs", "Walkway pads on regular service routes", ["nrca-manual"], "FAIL"],
+  ["Safety & ancillary", "Rooftop equipment", "4 RTUs on curbs, 1 exhaust fan; condensate discharging to roof surface at RTU-3", "Condensate piped to drain", ["imc-307-2"], "MARGINAL"],
+  ["Safety & ancillary", "Lightning protection", "Present; 3 conductor runs loose, 2 adhesive bases debonded", "Secure attachment throughout", ["nfpa-780"], "MARGINAL"],
+  ["Safety & ancillary", "Hazardous materials", "Not sampled — outside scope", "Pre-demolition survey before tear-off", [], "N/A"],
+];
+export const LAKEVIEW_ASSESSMENT: AssessmentRow[] = ASSESSMENT.map(([group, attribute, observed, requirement, referenceIds, status, statusNote], i) => ({
+  id: `a${i + 1}`, group, attribute, observed, requirement, referenceIds, status, statusNote: statusNote ?? "",
+}));
+
+// Map markers as % of the plan image, read off the reference map.
+const at = (x: number, y: number) => ({ x: Math.round(((x - 86) / 371) * 1000) / 10, y: Math.round(((y - 300) / 362) * 1000) / 10 });
+const DEFECT_PINS: [n: number, x: number, y: number][] = [
+  [5, 148, 328], [4, 270, 315], [9, 104, 370], [6, 348, 368], [2, 168, 387], [1, 298, 387], [3, 233, 435],
+  [12, 182, 438], [11, 279, 464], [13, 419, 487], [10, 411, 524], [8, 443, 524], [14, 287, 569], [7, 371, 598],
+];
+const OTHER_MARKERS: [type: string, label: string, x: number, y: number][] = [
+  ["drain", "RD-1", 203, 420], ["drain", "RD-2", 350, 577], ["core", "C1 · WET", 248, 396], ["core", "C2 · WET", 393, 370],
+  ["core", "C3 · DRY", 322, 604], ["leak", "L1", 376, 440], ["leak", "L2", 412, 463], ["label", "Expansion joint", 118, 482],
+  ["label", "Hatch", 120, 346], ["label", "Skylights ×6", 176, 638],
+];
+
+export const LAKEVIEW_SECTIONS: Partial<ReportData> = {
+  assessment: LAKEVIEW_ASSESSMENT,
+  defects: LAKEVIEW_DEFECTS,
+  customReferences: [{ id: "mfr", code: "Mfr. spec", title: "Manufacturer specification", summary: "The membrane manufacturer's published installation and detail requirements for the system.", publisher: "Manufacturer" }],
+  roofMap: {
+    northArrow: true,
+    caption: "Plan derived from July 2026 aerial imagery and field dimensions. Not a survey drawing.",
+    markers: [
+      ...DEFECT_PINS.map(([n, x, y]) => ({ id: `m${n}`, type: "defect", defectId: `d${n}`, label: "", ...at(x, y) })),
+      ...OTHER_MARKERS.map(([type, label, x, y], i) => ({ id: `o${i}`, type, label, ...at(x, y) })),
+    ],
+  },
+  options: [
+    { id: "oa", title: "Repair P1 items only", summary: "Seams, terminations, penetrations", recommended: false, indicativeCostCents: 840000, serviceLife: "1 season", warrantyPosition: "None available",
+      rows: { scope: "Seam cover tape, parapet interim seal, hatch and skylight safety. Wet insulation left in place.", initialCost: "$8,400", tenYearTotal: "$8,400 + ongoing reactive repair, est. $9–14k/yr", expectedLife: "One season", warranty: "None available", findingsResolved: "3 of 14 (partial)", codeCompliance: "Non-compliances remain", insurancePosition: "Known-defect exclusion likely applies", tenantDisruption: "2 days", risk: "Wet area continues to spread into dry south half, increasing Option C cost each season" } },
+    { id: "ob", title: "Phased at expansion joint", summary: "Does not address wet insulation", recommended: false, indicativeCostCents: 3175000, serviceLife: "2–3 years", warrantyPosition: "Workmanship only",
+      rows: { scope: "Full tear-off north of the joint in Year 1; south half in Year 3.", initialCost: "$62,300 then $58,000", tenYearTotal: "$126,800 incl. $6,800 remobilisation and tie-in", expectedLife: "25 yrs north / 22 yrs south, mismatched", warranty: "Separate warranty per phase; NDL only from Year 3", findingsResolved: "14 of 14 by Year 3", codeCompliance: "Overflow drainage deferred to Phase 2 — not advised", insurancePosition: "Partial exposure until Phase 2", tenantDisruption: "Two mobilisations, approx. 8 days each", risk: "Tie-in at the joint is a permanent detail vulnerability" } },
+    { id: "oc", title: "Full tear-off & replacement", summary: "60-mil TPO, resolves all 14 findings", recommended: true, indicativeCostCents: 11350000, serviceLife: "25+ years", warrantyPosition: "10 yr GAF NDL",
+      rows: { scope: "Full tear-off, R-30 insulation, 60-mil TPO, all 14 findings resolved.", initialCost: "$113,500", tenYearTotal: "$113,500", expectedLife: "25+ yrs, single expiry", warranty: "10 yr GAF NDL, material and labour", findingsResolved: "14 of 14 at completion", codeCompliance: "Full compliance at completion", insurancePosition: "Documented compliant system", tenantDisruption: "12–15 working days, single mobilisation", risk: "Highest initial outlay" } },
+  ],
+  lineItems: [
+    { id: "l1", title: "Tear-Off & Disposal", description: "Ballast, membrane and insulation to deck; roll-offs staged west side; licensed disposal; roof dried in nightly", quantity: "42,800 SF", resolvesDefectIds: ["d1", "d9"], amountCents: 1702500 },
+    { id: "l2", title: "Deck Inspection & Repair", description: "Full inspection after tear-off; fastener replacement with oversized plates; further deterioration photographed and priced before proceeding", quantity: "42,800 SF", resolvesDefectIds: ["d11"], amountCents: 908000 },
+    { id: "l3", title: "Insulation System", description: "Two staggered layers 2.6 in polyiso to R-30ci; tapered packages at both sumps and across field to 1/4 in per ft", quantity: "42,800 SF", resolvesDefectIds: ["d1", "d7", "d10"], amountCents: 2270000 },
+    { id: "l4", title: "TPO 60-mil Membrane Installation", description: "GAF EverGuard, mechanically attached to the building's wind zone; all seams hot-air welded and probe-tested", quantity: "42,800 SF", resolvesDefectIds: ["d2", "d9"], amountCents: 4767000 },
+    { id: "l5", title: "Penetrations, Flashings, Edge & Drainage", description: "North parapet rebuild to 8 in upturn; ES-1 edge metal with continuous cleat, 828 lf; 14 penetrations reflashed; 4 overflow scuppers; drains, strainers and lead flashing", quantity: "1 LS", resolvesDefectIds: ["d3", "d4", "d6", "d8", "d12"], amountCents: 1135000 },
+    { id: "l6", title: "Final Inspection & Warranty Registration", description: "GAF field inspection, punch list, drain flow test, close-out package with photographs and executed warranty certificate", quantity: "1 LS", resolvesDefectIds: [], amountCents: 567500 },
+  ],
+  upgrades: [
+    { id: "u1", title: "Extend to 20-Year NDL Warranty", description: "GAF 20-year no-dollar-limit system warranty, including 80-mil membrane at high-traffic zones", quantity: "", resolvesDefectIds: [], amountCents: 940000 },
+    { id: "u2", title: "Walkway Pads at RTU Access Routes", description: "260 lf of GAF walkway pad along service routes to the four rooftop units, routes marked", quantity: "", resolvesDefectIds: ["d14"], amountCents: 315000 },
+    { id: "u3", title: "Two-Year Maintenance Program", description: "Semi-annual inspections, drain clearing and minor sealant repair. Required to keep the NDL warranty in force after year five", quantity: "", resolvesDefectIds: ["d12"], amountCents: 280000 },
+    { id: "u4", title: "Twelve-Month Re-Inspection & Sign-Off Report", description: "Return visit at 12 months with an updated condition rating and each finding in this report signed off against its reference", quantity: "", resolvesDefectIds: [], amountCents: 120000 },
+  ],
+  paymentTerms: {
+    depositPct: 30, depositNote: "Due at signing — reserves crew and locks material pricing",
+    progressPct: 40, progressNote: "Upon completion of tear-off and insulation",
+    finalPct: 30, finalNote: "Upon substantial completion and warranty registration",
+  },
+  warranty: {
+    manufacturer: { years: 10, note: "GAF no-dollar-limit system warranty covering material and labour" },
+    workmanship: { years: 5, note: "Our own warranty on installation, flashings and detail work" },
+    leakResponse: { years: 2, note: "24-hour response on any reported leak, at no charge" },
+    covers: "The GAF NDL warranty covers both material and labour with no dollar cap for the full term, and transfers once to a new owner within the warranty period. It requires that the system be installed by a certified contractor and inspected by a GAF field representative at completion, both of which are included in this scope. Semi-annual maintenance is required from year five forward to keep the warranty in force.",
+    excludes: "Stated plainly so there is no dispute later. The warranty excludes damage from causes outside the roofing system: structural movement, deck failure, ponding caused by settlement after installation, damage from other trades working on the roof, unauthorised alterations or penetrations added after completion, and acts of God including hail, lightning, and wind above the design speed for the building.\n\nIt also excludes consequential damage — that is, damage to interior finishes, inventory, or business operations resulting from a leak. That exposure sits with the building's property insurance, not with the roofing warranty, and it is worth confirming the position with the insurer before works commence.\n\nConditions that would void the warranty: failure to carry out the required semi-annual maintenance from year five, penetrations installed by others without notification, and rooftop equipment installed without curb flashings compatible with the system.",
+    completionDocs: ["Executed GAF NDL warranty certificate", "Workmanship warranty, signed", "Material data sheets and batch records", "ANSI/SPRI ES-1 test documentation for the edge system", "Photographic close-out record, all details", "Seam probe-test log", "Drain flow test results", "As-built roof plan with penetration schedule"],
+  },
+  conclusion: {
+    nextSteps: [
+      { title: "Sign & Return", text: "Sign the acceptance page and return by email. No payment is due until the deposit invoice is issued." },
+      { title: "Schedule & Permit", text: "We pull the permit and issue a firm start date, typically within 10 business days of signing." },
+      { title: "Pre-Job Walk", text: "We walk the site with you to confirm staging, tenant access and work hours before the crew mobilises." },
+      { title: "Install & Close Out", text: "12–15 working days on site, followed by GAF inspection and delivery of the close-out package." },
+    ],
+    reinspection: "This report establishes the baseline condition record for the asset. We recommend a documented re-inspection at twelve months following completion, and every two years thereafter while the roof remains in good condition, moving to annual once it shows deterioration or approaches end of life. A post-storm inspection should be carried out after any significant weather event.\n\nEach re-inspection should sign off the findings in this report against their references (D-01 through D-14) and issue an updated condition rating, so that condition can be tracked over time rather than reassessed from scratch. The twelve-month return visit is offered as an alternate in Section 08.",
+    pricingNote: "Pricing is held for 30 days from the date of issue. Material costs are locked at deposit. Our fall schedule fills by mid-September, and tear-off work becomes weather-dependent after early November in Chicago.",
+  },
+  narrative: {
+    instructionLead: "This inspection was commissioned by the property manager following two reported interior leaks above the northeast warehouse bay. It is a condition and compliance assessment of the full roof area, not a verification of any contractor's completed works.",
+    executiveLead: "The roof is at the end of its serviceable life. Fourteen defects were recorded, five of which require action within thirty days. Approximately 40% of the insulation is saturated, the building has no secondary drainage provision, and the north perimeter termination is an active wind uplift exposure. We assess remaining serviceable life at under two years and recommend full tear-off and replacement.",
+    summaryOfFindings: "The installed system is a ballasted 45-mil non-reinforced EPDM membrane over a single 2.2 in layer of polyisocyanurate on a 22-gauge Type B steel deck, consistent with a mid-2000s installation. It has reached the end of its serviceable life and is failing in several places at once rather than at any single point.\n\nInfrared survey and core cuts confirm that the insulation is saturated through its full thickness across approximately 17,000 SF — around 40% of the roof — concentrated on the north half where both reported leaks are located. That insulation has lost effectively all thermal value and will keep drawing moisture laterally into the currently dry southern sections. Four field seams on the north half have separated by 2 to 6 inches and are actively admitting water. The membrane has shrunk away from the termination bar along the full 210 ft north parapet, leaving the bar exposed in six locations, which is both a water entry path and a wind uplift exposure heading into fall.\n\nTwo compliance findings are independent of the roof's age and would need resolving on any replacement. The building has no secondary (overflow) drainage of any kind — no overflow drains and no scuppers — so a blockage at either of the two primary drains has no relief path and would impose ponding load directly on the deck. Separately, measured base flashing height at the parapet is 5 in against an 8 in minimum, and the perimeter edge metal has no continuous cleat and no evidence of ANSI/SPRI ES-1 testing.\n\nEleven of the fourteen roof penetrations rely on surface-applied sealant as their primary means of waterproofing rather than correctly formed flashings. This is a systemic finding rather than eleven isolated ones: it points to the 2019 repair works having prioritised speed over detail, and it means each of those penetrations carries a latent failure that will surface progressively. Sealant is legitimate as a supplementary measure over a correctly formed detail. It is not a substitute for the detail.\n\nTwo fall-hazard findings were also recorded. The roof hatch has no guarding and sits within 15 ft of the roof edge, and six skylights have neither screens nor guardrails. Both are exposures for anyone servicing the four rooftop units.",
+    assessmentNote: "Several of these results are systemic rather than age-related. The absent secondary drainage, the sub-minimum slope, the 5 in base flashing, and the untested edge metal were all built in at construction and would recur on a like-for-like replacement if not specifically designed out. The scope in Section 06 corrects each of them. A quote that only prices membrane replacement is not comparable to one that also resolves these items — the difference should be visible when quotes are compared.",
+    mapNote: "Both reported interior leaks (L1, L2) sit inside the hatched saturated zone, and both fall downslope of the four separated field seams recorded as D-02. The dry control core (C3) is south of the expansion joint, which is why phasing at that joint is technically viable and is costed as Option B in Section 07. Neither drain sits at the low point of its own catchment — this is the compressed-sump condition recorded as D-07.",
+    optionsLead: "Three options are set out below so the decision can be made on lifecycle cost rather than initial price. Option C is recommended.",
+    optionsAssessment: "Option A does not address the saturated insulation and therefore does not stop the underlying deterioration. It buys a season and leaves the building carrying the same compliance gaps.\n\nOption B is technically viable because the expansion joint gives a clean tie-in line and the south half tested dry at core C3. It costs more in total, produces two systems with different expiry dates, and leaves the overflow drainage non-compliance unresolved for two further years. It is worth considering only if the capital cannot be released in a single year. If Option B is chosen, D-03 and D-05 should still be completed in Phase 1.",
+    investmentLead: "Full tear-off and replacement of the 42,800 SF roof with a 60-mil mechanically attached TPO system, installed to GAF specification and the Chicago Building Code. Findings resolved by each line are referenced in the right-hand column.",
+    invoiceTerms: "Invoice terms Net-15. Pricing includes all materials, labour, equipment, disposal and warranty registration. Permit fees billed at cost. D-05 (hatch railing and skylight screens, $6,200) is a specialist safety-systems scope and is not included above; it is quoted separately and can be delivered independently of the roofing works.",
+    conclusionLead: "The roof is at the end of its serviceable life and is actively leaking into occupied warehouse space. We recommend proceeding with the full tear-off and 60-mil TPO replacement as scoped in Section 08, and completing the roof hatch and skylight safety works in Section 06 independently and immediately.",
+    conclusionBody: "The saturated insulation across the north half will continue to migrate into the currently dry southern sections. Every season that passes moves the wet/dry boundary further south, which is why the confirmatory infrared survey immediately before tear-off is written into the scope — the 17,000 SF figure in this report is accurate as at July 28, 2026 and will be larger by the time works commence.\n\nThe exposed north parapet termination is the most time-sensitive item. It is a wind uplift initiation point along a 210 ft run heading into the fall storm season, and the consequence of a peel failure there is not a leak but the loss of a large area of membrane in a single event.\n\nRepair work at this stage would cost roughly $8,400 and buy perhaps a season, without addressing the wet insulation, the lost R-value, or any of the four compliance findings. Replacement resolves all fourteen findings, brings the assembly into compliance with the current code, and puts a 10-year no-dollar-limit warranty behind the building.",
+    recommendationCallout: "Proceed with Option C — full tear-off and 60-mil TPO replacement, $113,500. Complete D-05 (hatch railing and skylight screens, $6,200) immediately and independently of the roofing decision, as it is an active exposure to anyone accessing the roof today. If budget timing prevents a single-year outlay, Option B phasing at the expansion joint is workable, with D-03 and D-05 still completed in Phase 1; phasing adds approximately $6,800 in remobilisation and tie-in cost.",
+  },
+};
+
+// Photographic index of the reference: [finding defect number or 0 for Context, location, subject].
+export const LAKEVIEW_PHOTOS: [defect: number, location: string, subject: string][] = [
+  [1, "North bay, core C1", "Core cut section showing full-depth saturation and free water at facer"],
+  [10, "North bay, core C1", "Assembly build-up in section — single 2.2 in polyiso layer over steel deck"],
+  [11, "Northeast bay, core C2", "Backed-out insulation fastener, plate standing 8 mm proud"],
+  [2, "Grid C4", "Field seam separated 6 in with scale rule in frame"],
+  [0, "North elevation", "Building frontage and parapet line, general view"],
+  [0, "Northeast bay", "Roof area above reported interior leaks L1 and L2"],
+  [3, "North parapet", "Continuous parapet showing absence of any overflow provision"],
+  [0, "West elevation", "Proposed staging and material loading area"],
+  [4, "North parapet, 84 lf", "Termination bar exposed, membrane pulled 2 in clear of bar"],
+  [1, "Full roof", "Infrared survey composite showing the north-half thermal anomaly"],
+  [5, "Northwest quadrant", "Roof hatch, no railing or self-closing gate, 11 ft from edge"],
+  [0, "Interior, northeast bay", "Ceiling staining at leak L1 with tenant containment in place"],
+  [6, "Penetration P-06", "Vent stack with sealant debonded on all four faces, no boot beneath"],
+  [6, "RTU-2 curb", "Curb flashing terminated at 4 in with surface sealant over failed detail"],
+  [5, "Southwest quadrant", "Skylight dome with UV crazing, no screen or guardrail fitted"],
+  [7, "Drain RD-1", "Standing water at sump 48 hrs after rainfall, depth gauge at 1.25 in"],
+  [12, "Drain RD-1", "Open drain bowl, no strainer, with recovered debris alongside"],
+  [8, "East elevation", "Face-fastened edge metal, exposed fastener heads, coping joint open 8 mm"],
+  [0, "RTU-3", "Condensate discharging directly onto roof surface"],
+  [9, "Northwest corner", "Ballast scoured to bare membrane across approx. 400 SF"],
+  [13, "Expansion joint", "Joint cover intact with weathered but bonded flange sealant"],
+  [14, "Hatch to RTU-2", "Worn service path with ballast displaced to bare membrane"],
+];

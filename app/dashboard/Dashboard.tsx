@@ -10,6 +10,7 @@ import { PLANS, PLAN_IDS, formatPrice, isPlanId, type BillingPeriod } from "@/li
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Active",
+  unlimited: "Unlimited (test account)",
   trialing: "Trial",
   past_due: "Payment overdue",
   incomplete: "Payment pending",

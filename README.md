@@ -56,4 +56,19 @@ npx convex dev        # links a Convex project, keeps functions in sync
 npm run dev           # in another terminal
 npm test              # Convex function tests (Stripe calls faked)
 npm run typecheck
+npm run render:fixture   # renders the Lakeview sample to out/lakeview.pdf to compare with docs/reference/inspection-report-reference-new-logo.pdf
 ```
+
+**Report PDFs** are rendered by `app/api/reports/[id]/pdf` (Next.js route, Node runtime) with
+`renderReportHtml` (`lib/report/render.ts`) + Paged.js inside Chromium: `@sparticuz/chromium` on Vercel,
+your local Chrome in development (set `CHROME_PATH` if it isn't in the default location). The Review step's
+live preview (`/api/reports/[id]/preview`) is the same HTML. Generating needs a live plan; to test locally
+without Stripe, add a row to the dev deployment's `subscriptions` table with your Clerk user ID,
+`status: "active"` and `plan: "crew"`, or list yourself in the Convex env var `UNLIMITED_USERS`
+(comma-separated Clerk user IDs or verified emails), which skips the paywall and the monthly limit.
+
+The report wizard has ten steps (client, instruction, roof & rating, assessment, defects, photos, roof map, options &
+investment, warranty/conclusion/terms, review). Photos are resized in the browser (2000 px, JPEG) and stored in Convex
+(`convex/photos.ts`); the roof map image is stored the same way. Page builders live in `lib/report/pages/`, derived
+numbers (D refs, subtotals, citations) in `lib/report/derive.ts`. **The code summaries in `lib/standards.ts` are
+Scopeify-supplied paraphrases and must be reviewed by a qualified roofing professional before launch.**
