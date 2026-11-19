@@ -1,6 +1,6 @@
 import Link from "next/link";
 import SiteHeader from "@/components/SiteHeader";
-import { isBillingPeriod, isPlanId } from "@/lib/plans";
+import { hasPrice, isBillingPeriod, isPlanId } from "@/lib/plans";
 import CheckoutRedirect from "./CheckoutRedirect";
 
 // Pricing cards link here as /checkout?plan=crew&period=yearly. Signed-out visitors are sent
@@ -11,7 +11,7 @@ export default async function CheckoutPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { plan, period } = await searchParams;
-  const valid = isPlanId(plan) && isBillingPeriod(period);
+  const valid = isPlanId(plan) && isBillingPeriod(period) && hasPrice(plan, period);
 
   return (
     <>

@@ -6,11 +6,14 @@ import { action, internalAction } from "./_generated/server";
 import { internal } from "./_generated/api";
 import {
   PLANS,
+  PUBLIC_PLAN_IDS,
   SCOPEIFY_TAX_CODE,
+  hasPrice,
   isBillingPeriod,
   isPlanId,
   priceLookupKey,
   type BillingPeriod,
+  type PlanId,
 } from "../lib/plans";
 import { idOf, subscriptionFields } from "./stripeMapping";
 
@@ -33,7 +36,7 @@ export const createCheckoutSession = action({
   handler: async (ctx, { plan, period, email }): Promise<string> => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) throw new ConvexError("not_signed_in");
-    if (!isPlanId(plan) || !isBillingPeriod(period)) throw new ConvexError("unknown_plan");
+    if (!isPlanId(plan) || !isBillingPeriod(period) || !hasPrice(plan, period)) throw new ConvexError("unknown_plan");
 
     const alreadySubscribed = await ctx.runQuery(internal.subscriptions.hasLiveSubscription, {
       clerkUserId: identity.subject,
@@ -117,15 +120,20 @@ export const handleStripeWebhook = internalAction({
 
 // One-time setup: creates the Starter/Crew/Volume products with monthly + yearly prices.
 // Safe to run again; existing prices are matched by lookup key. Run it from the Convex
-// dashboard (Functions → billing:createStripeProducts → Run).
+// dashboard (Functions → billing:createStripeProducts → Run). Pass { plan: "ivan" } to
+// create a private plan instead.
 export const createStripeProducts = internalAction({
-  args: {},
-  handler: async () => {
+  args: { plan: v.optional(v.string()) },
+  handler: async (_ctx, args) => {
+    const only = args.plan;
+    if (only !== undefined && !isPlanId(only)) throw new ConvexError("unknown_plan");
+    const plans: readonly PlanId[] = only !== undefined ? [only] : PUBLIC_PLAN_IDS;
     const stripe = stripeClient();
     const results: Record<string, string> = {};
 
-    for (const [plan, details] of Object.entries(PLANS)) {
-      const key = (period: BillingPeriod) => priceLookupKey(plan as keyof typeof PLANS, period);
+    for (const plan of plans) {
+      const details = PLANS[plan];
+      const key = (period: BillingPeriod) => priceLookupKey(plan, period);
       const { data: existing } = await stripe.prices.list({
         lookup_keys: [key("monthly"), key("yearly")],
         active: true,
@@ -157,6 +165,8 @@ export const createStripeProducts = internalAction({
         });
       }
 
+      results[key("monthly")] = monthly.id;
+      if (details.prices.yearly === undefined) continue;
       let yearly = byKey.get(key("yearly"));
       if (!yearly) {
         yearly = await stripe.prices.create({
@@ -167,8 +177,6 @@ export const createStripeProducts = internalAction({
           lookup_key: key("yearly"),
         });
       }
-
-      results[key("monthly")] = monthly.id;
       results[key("yearly")] = yearly.id;
     }
     return results;

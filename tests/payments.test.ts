@@ -317,3 +317,29 @@ describe("Stripe webhook", () => {
     expect(await t.run((ctx) => ctx.db.query("subscriptions").collect())).toHaveLength(0);
   });
 });
+
+describe("Ivan's Plan (private)", () => {
+  test("is created on request as a $5 monthly-only plan with the Starter allowance, and checks out", async () => {
+    const t = convexTest(schema, modules);
+    const created = await t.action(internal.billing.createStripeProducts, { plan: "ivan" });
+    expect(Object.keys(created)).toEqual(["scopeify_ivan_monthly"]);
+    expect(stripeState.products).toHaveLength(1);
+    expect(stripeState.products[0]).toMatchObject({ name: "Scopeify Ivan's Plan", metadata: { scopeify_plan: "ivan" } });
+    expect(stripeState.prices[0]).toMatchObject({ unit_amount: 500, recurring: { interval: "month" } });
+
+    const user = t.withIdentity({ subject: "user_ivan" });
+    await user.action(api.billing.createCheckoutSession, { plan: "ivan", period: "monthly" });
+    const params = stripeState.sessionsCreated[0] as Record<string, any>;
+    expect(params.line_items).toEqual([{ price: created.scopeify_ivan_monthly, quantity: 1 }]);
+    expect(params.managed_payments).toEqual({ enabled: true });
+    await expect(user.action(api.billing.createCheckoutSession, { plan: "ivan", period: "yearly" })).rejects.toThrow(
+      /unknown_plan/,
+    );
+  });
+
+  test("is not created by the default setup", async () => {
+    const t = convexTest(schema, modules);
+    const created = await t.action(internal.billing.createStripeProducts, {});
+    expect(Object.keys(created)).not.toContain("scopeify_ivan_monthly");
+  });
+});
