@@ -28,7 +28,7 @@ This repo is a Next.js 16 app deployed on Vercel at **www.tryscopeify.com**:
 | Auth | Clerk v7 (Core 3). `proxy.ts` (Next 16's renamed middleware), `app/sign-in`, `app/sign-up`, `app/layout.tsx` | `/` is deliberately skipped by Clerk in `proxy.ts`. `/dashboard` and `/checkout` are protected. |
 | Database | Convex. `convex/schema.ts`, `convex/auth.config.ts` (Clerk native Convex integration, `applicationID: "convex"`) | Clerk user ID = `identity.subject`. |
 | Payments | Stripe **Managed Payments** subscriptions. `convex/billing.ts` (`createCheckoutSession`, `handleStripeWebhook`, `createStripeProducts`), `convex/http.ts` (`POST /stripe/webhook`), `convex/subscriptions.ts` (`mine`, `hasLiveSubscription`, `saveFromStripe`) | Stripe API version `2026-02-25.preview` is required for Managed Payments; keep it. Never add `automatic_tax`, `tax_id_collection`, `payment_method_types` or `invoice_creation` to Checkout. |
-| Plans | `lib/plans.ts` | Starter / Crew / Volume = **10 / 20 / 30 reports per month**, $65 / $80 / $90 monthly or $699 / $899 / $999 yearly. `PLANS[plan].reports` is the monthly report allowance. |
+| Plans | `lib/plans.ts` | Starter / Crew / Volume = **10 / 20 / 30 reports per month**, $85 / $100 / $120 monthly or $699 / $899 / $999 yearly. `PLANS[plan].reports` is the monthly report allowance. |
 | Pages | `app/checkout`, `app/dashboard` (`Dashboard.tsx` shows plan status or a plan picker) | Styling is plain CSS in `app/globals.css` (no Tailwind). |
 | Tests | `tests/payments.test.ts` (Vitest + `convex-test`, Stripe faked) | `npm test`, `npm run typecheck`. |
 | Build | `vercel.json` runs `npx convex deploy --cmd 'npm run build'` | Convex functions deploy with every Vercel build. |

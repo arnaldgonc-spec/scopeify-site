@@ -115,7 +115,7 @@ describe("plan setup", () => {
     for (const product of stripeState.products) expect(product.tax_code).toBe("txcd_10103001");
 
     const byKey = Object.fromEntries(stripeState.prices.map((p) => [p.lookup_key, p]));
-    expect(byKey.scopeify_starter_monthly).toMatchObject({ unit_amount: 6500, recurring: { interval: "month" } });
+    expect(byKey.scopeify_starter_monthly).toMatchObject({ unit_amount: 8500, recurring: { interval: "month" } });
     expect(byKey.scopeify_crew_yearly).toMatchObject({ unit_amount: 89900, recurring: { interval: "year" } });
     expect(byKey.scopeify_volume_yearly).toMatchObject({ unit_amount: 99900 });
     expect(byKey.scopeify_crew_yearly.product).toBe(byKey.scopeify_crew_monthly.product);
@@ -318,28 +318,19 @@ describe("Stripe webhook", () => {
   });
 });
 
-describe("Ivan's Plan (private)", () => {
-  test("is created on request as a $5 monthly-only plan with the Starter allowance, and checks out", async () => {
+describe("price changes", () => {
+  test("replaces a price whose amount changed and archives the old one", async () => {
     const t = convexTest(schema, modules);
-    const created = await t.action(internal.billing.createStripeProducts, { plan: "ivan" });
-    expect(Object.keys(created)).toEqual(["scopeify_ivan_monthly"]);
-    expect(stripeState.products).toHaveLength(1);
-    expect(stripeState.products[0]).toMatchObject({ name: "Scopeify Ivan's Plan", metadata: { scopeify_plan: "ivan" } });
-    expect(stripeState.prices[0]).toMatchObject({ unit_amount: 500, recurring: { interval: "month" } });
+    await t.action(internal.billing.createStripeProducts, {});
+    const old = stripeState.prices.find((p) => p.lookup_key === "scopeify_crew_monthly")!;
+    old.unit_amount = 8000; // as if created before the price change
 
-    const user = t.withIdentity({ subject: "user_ivan" });
-    await user.action(api.billing.createCheckoutSession, { plan: "ivan", period: "monthly" });
-    const params = stripeState.sessionsCreated[0] as Record<string, any>;
-    expect(params.line_items).toEqual([{ price: created.scopeify_ivan_monthly, quantity: 1 }]);
-    expect(params.managed_payments).toEqual({ enabled: true });
-    await expect(user.action(api.billing.createCheckoutSession, { plan: "ivan", period: "yearly" })).rejects.toThrow(
-      /unknown_plan/,
-    );
-  });
+    const result = await t.action(internal.billing.createStripeProducts, {});
 
-  test("is not created by the default setup", async () => {
-    const t = convexTest(schema, modules);
-    const created = await t.action(internal.billing.createStripeProducts, {});
-    expect(Object.keys(created)).not.toContain("scopeify_ivan_monthly");
+    const current = stripeState.prices.find((p) => p.id === result.scopeify_crew_monthly)!;
+    expect(current).toMatchObject({ unit_amount: 10000, active: true, lookup_key: "scopeify_crew_monthly", transfer_lookup_key: true });
+    expect(old.active).toBe(false);
+    expect(stripeState.products.find((p) => p.id === old.product)!.default_price).toBe(current.id);
+    expect(stripeState.prices).toHaveLength(7); // only the changed price was replaced
   });
 });

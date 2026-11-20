@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { Authenticated, AuthLoading, Unauthenticated, useQuery } from "convex/react";
 import ReportsList from "./ReportsList";
 import { api } from "@/convex/_generated/api";
-import { PLANS, PUBLIC_PLAN_IDS, formatPrice, isPlanId, type BillingPeriod } from "@/lib/plans";
+import { PLANS, PLAN_IDS, formatPrice, isPlanId, type BillingPeriod } from "@/lib/plans";
 
 const STATUS_LABELS: Record<string, string> = {
   active: "Active",
@@ -43,13 +43,13 @@ function PlanPicker({ heading }: { heading: string }) {
         ))}
       </div>
       <div className="plan-grid">
-        {PUBLIC_PLAN_IDS.map((id) => {
+        {PLAN_IDS.map((id) => {
           const plan = PLANS[id];
           return (
             <article key={id} className="card plan-card">
               <div className="eyebrow">{plan.name}</div>
               <div className="price">
-                {formatPrice(plan.prices[period]!)}
+                {formatPrice(plan.prices[period])}
                 <span> / {period === "yearly" ? "year" : "month"}</span>
               </div>
               <p className="muted">Up to {plan.reports} inspection reports each month.</p>
