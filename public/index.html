@@ -114,7 +114,7 @@
       <article class="price-card"><div class="tag">Starter</div><h3>For the independent crew</h3><p>Up to 10 inspection reports each month.</p><div class="price-value"><strong data-yearly="$58" data-monthly="$85">$58</strong><span>/ month</span></div><div class="billing-note" data-yearly="Billed annually at $699/year · Save 31%" data-monthly="Billed monthly">Billed annually at $699/year · Save 31%</div><ul class="price-list"><li>10 reports per month</li><li>Branded report and client email</li><li>2-month 100% refund policy</li></ul><a class="btn btn-dark" href="/checkout?plan=starter&amp;period=yearly" data-checkout-plan="starter">Get started <span class="arrow" aria-hidden="true">↗</span></a></article>
       <article class="price-card featured"><span class="recommended">For growing teams</span><div class="tag">Crew</div><h3>For the busy roofing team</h3><p>Up to 20 inspection reports each month.</p><div class="price-value"><strong data-yearly="$75" data-monthly="$100">$75</strong><span>/ month</span></div><div class="billing-note" data-yearly="Billed annually at $899/year · Save 25%" data-monthly="Billed monthly">Billed annually at $899/year · Save 25%</div><ul class="price-list"><li>20 reports per month</li><li>Branded report and client email</li><li>2-month 100% refund policy</li></ul><a class="btn btn-blue" href="/checkout?plan=crew&amp;period=yearly" data-checkout-plan="crew">Get started <span class="arrow" aria-hidden="true">↗</span></a></article>
       <article class="price-card"><div class="tag">Volume</div><h3>For multi-estimator crews</h3><p>Up to 30 inspection reports each month.</p><div class="price-value"><strong data-yearly="$83" data-monthly="$120">$83</strong><span>/ month</span></div><div class="billing-note" data-yearly="Billed annually at $999/year · Save 31%" data-monthly="Billed monthly">Billed annually at $999/year · Save 31%</div><ul class="price-list"><li>30 reports per month</li><li>Branded report and client email</li><li>2-month 100% refund policy</li></ul><a class="btn btn-dark" href="/checkout?plan=volume&amp;period=yearly" data-checkout-plan="volume">Get started <span class="arrow" aria-hidden="true">↗</span></a></article>
-    </div><div class="enterprise-row"><div><h3>Need more reports or your own custom format?</h3><p>Ask about custom layouts, high-volume usage and priority support.</p></div><a class="btn btn-blue" href="https://calendly.com/scopeify/30min">Talk about a custom plan <span class="arrow" aria-hidden="true">↗</span></a></div><div class="enterprise-row" id="payfi-test-product"><div><h3>Test_product</h3><p>$1.99 USD · pay with crypto (Solana)</p></div><button class="btn btn-blue" type="button" data-payfi-product="Test_product">Buy now <span class="arrow" aria-hidden="true">↗</span></button></div><p class="price-footnote">Prices in USD. Annual plans show the equivalent monthly rate, billed annually. Confirm final terms at checkout.</p>
+    </div><div class="enterprise-row"><div><h3>Need more reports or your own custom format?</h3><p>Ask about custom layouts, high-volume usage and priority support.</p></div><a class="btn btn-blue" href="https://calendly.com/scopeify/30min">Talk about a custom plan <span class="arrow" aria-hidden="true">↗</span></a></div><p class="price-footnote">Prices in USD. Annual plans show the equivalent monthly rate, billed annually. Confirm final terms at checkout.</p>
     </div></section>
     <section class="section faq-section" id="faq"><div class="container faq-grid"><div class="faq-intro"><div class="eyebrow">Before you commit</div><h2>Good questions, clear answers.</h2><p>Know what goes into the report, what it takes to get started, and what happens if Scopeify isn't the fit you hoped for.</p></div><div class="faq-items">
       <details open><summary>Does Scopeify make up roof findings or prices?</summary><p>Scopeify is designed to organize the photographs, observations, measurements, scope and prices you enter, rather than add unsupported findings. As with any generated document, your team should check accuracy before it reaches the client.</p></details>
@@ -141,26 +141,6 @@
     const billing=document.querySelectorAll('[data-period]');billing.forEach(b=>b.addEventListener('click',()=>{billing.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));const period=b.dataset.period;document.querySelectorAll('[data-yearly][data-monthly]').forEach(el=>{el.textContent=el.dataset[period]})}));
     const checkoutLinks=document.querySelectorAll('[data-checkout-plan]');function syncCheckoutLinks(){const active=document.querySelector('[data-period][aria-pressed="true"]');const period=active?active.dataset.period:'yearly';checkoutLinks.forEach(l=>{l.href='/checkout?plan='+l.dataset.checkoutPlan+'&period='+period})}syncCheckoutLinks();document.querySelectorAll('[data-period]').forEach(b=>b.addEventListener('click',()=>setTimeout(syncCheckoutLinks,0)));
     document.getElementById('year').textContent=String(new Date().getFullYear());
-  })();
-  </script>
-  <script>
-  /* TEMPORARY: Payfi crypto checkout. The server looks up the price; the browser only sends a product id. */
-  (()=>{
-    document.querySelectorAll('[data-payfi-product]').forEach(btn=>{
-      const label=btn.innerHTML;
-      btn.addEventListener('click',async()=>{
-        btn.disabled=true;btn.textContent='Redirecting…';
-        try{
-          const res=await fetch('/api/payfi-checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:btn.dataset.payfiProduct})});
-          const data=await res.json();
-          if(!res.ok||!data.checkout_url)throw new Error('checkout_unavailable');
-          window.location.assign(data.checkout_url);
-        }catch(e){
-          btn.textContent='Checkout unavailable, try again';
-          setTimeout(()=>{btn.innerHTML=label;btn.disabled=false;},3000);
-        }
-      });
-    });
   })();
   </script>
 </body>
